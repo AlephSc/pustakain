@@ -4,12 +4,21 @@ import type { Db, DbExecutor, DbQueryResult, DbRow } from "./types";
 
 export type { Db, DbExecutor, DbQueryResult, DbRow } from "./types";
 
-let override: Db | null = null;
-let initializing: Promise<Db> | null = null;
+type DbState = { override: Db | null; initializing: Promise<Db> | null };
+
+/**
+ * Status koneksi disimpan di globalThis, bukan di variabel modul.
+ * Modul ini bisa dimuat dua kali dengan specifier berbeda (mis. "./db" dari
+ * kode aplikasi dan "./db/index.ts" dari berkas test saat memakai tsx).
+ * Bila statusnya lokal per modul, setDatabaseForTests() dari test tidak
+ * berlaku dan test ikut menulis ke database disk lokal.
+ */
+const globalScope = globalThis as unknown as { __ukkRplDbState?: DbState };
+const state: DbState = (globalScope.__ukkRplDbState ??= { override: null, initializing: null });
 
 export function setDatabaseForTests(db: Db | null): void {
-  override = db;
-  initializing = null;
+  state.override = db;
+  state.initializing = null;
 }
 
 async function seedIfEmpty(db: Db): Promise<void> {
@@ -44,14 +53,14 @@ async function createDatabase(): Promise<Db> {
 }
 
 async function getDatabase(): Promise<Db> {
-  if (override) return override;
-  if (!initializing) {
-    initializing = createDatabase().catch((error) => {
-      initializing = null;
+  if (state.override) return state.override;
+  if (!state.initializing) {
+    state.initializing = createDatabase().catch((error) => {
+      state.initializing = null;
       throw error;
     });
   }
-  return initializing;
+  return state.initializing;
 }
 
 /** Query berparameter. Jangan pernah menyisipkan input pengguna ke dalam teks SQL. */

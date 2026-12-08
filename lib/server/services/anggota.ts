@@ -128,9 +128,11 @@ export async function createAnggota(actor: SessionUser, input: unknown): Promise
     return await withTransaction(async (tx) => {
       let userId: number | null = null;
       if (data.username && data.password) {
+        // Akun dibuat aktif; status keanggotaan disimpan di anggota.aktif agar
+        // penolakan login konsisten sebagai 403 NONAKTIF.
         const uRes = await tx.query<{ id: number }>(
-          "insert into users (username, password, role, aktif) values ($1, $2, 'siswa', $3) returning id",
-          [data.username.toLowerCase(), hashPassword(data.password), data.aktif],
+          "insert into users (username, password, role, aktif) values ($1, $2, 'siswa', true) returning id",
+          [data.username.toLowerCase(), hashPassword(data.password)],
         );
         userId = Number(uRes.rows[0].id);
       }
@@ -180,14 +182,14 @@ export async function updateAnggota(actor: SessionUser, id: number, input: unkno
       let nextUserId = prev.user_id;
 
       if (prev.user_id) {
+        // `aktif` adalah status keanggotaan (anggota.aktif), bukan status akun.
+        // Akun sengaja dibiarkan aktif supaya login ditolak dengan 403 NONAKTIF
+        // (pesan jelas) alih-alih 401 INVALID_CREDENTIALS (disangka sandi salah).
         if (data.password) {
-          await tx.query("update users set password = $1, aktif = $2 where id = $3", [
+          await tx.query("update users set password = $1 where id = $2", [
             hashPassword(data.password),
-            nextAktif,
             prev.user_id,
           ]);
-        } else if (data.aktif !== undefined) {
-          await tx.query("update users set aktif = $1 where id = $2", [nextAktif, prev.user_id]);
         }
         if (data.username) {
           await tx.query("update users set username = $1 where id = $2", [
