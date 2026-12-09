@@ -9,6 +9,7 @@
 | 3 | `lib/server/errors.ts` | Pelanggaran `ON DELETE RESTRICT` dilaporkan PostgreSQL dengan SQLSTATE `23001`, sedangkan pemetaan hanya menangani `23503`, sehingga hapus data terpakai berakhir sebagai error `500` | `23001` dipetakan bersama `23503` menjadi `409 MASIH_DIPAKAI` | Selesai |
 | 4 | `lib/server/services/anggota.ts` | Field `aktif` pada ubah anggota ikut mengubah status akun (`users.aktif`), sehingga anggota nonaktif mendapat `401 INVALID_CREDENTIALS` (disangka kata sandi salah) | `aktif` diperlakukan sebagai **status keanggotaan** (`anggota.aktif`); akun dibiarkan aktif sehingga penolakan login menjadi `403 NONAKTIF` dengan pesan yang jelas | Selesai |
 | 5 | `lib/server/auth.ts` (registrasi anggota) | Pembuatan anggota baru menuliskan status akun yang sama dengan status keanggotaan, membuat jalur penolakan login tidak konsisten | Akun dibuat aktif; status keanggotaan disimpan pada `anggota.aktif` | Selesai |
+| 7 | `lib/server/db/index.ts` | Folder `.data/` belum ada saat aplikasi dijalankan pada salinan fresh sehingga PGlite gagal dengan `ENOENT: mkdir .data/pglite` (login 500) | Folder tujuan PGlite dibuat rekursif sebelum PGlite diinisialisasi | Selesai |
 | 6 | `docs/` | Dokumen wajib UKK belum lengkap (`MODUL.md`, `MANUAL.md`, `EVALUASI_DEBUGGING.md`) | Ketiga dokumen dibuat dan `README.md` diperbarui | Selesai |
 
 ## 2. Bukti Pengujian Otomatis & Kualitas Kode
