@@ -11,6 +11,7 @@
 | 5 | `lib/server/auth.ts` (registrasi anggota) | Pembuatan anggota baru menuliskan status akun yang sama dengan status keanggotaan, membuat jalur penolakan login tidak konsisten | Akun dibuat aktif; status keanggotaan disimpan pada `anggota.aktif` | Selesai |
 | 7 | `lib/server/db/index.ts` | Folder `.data/` belum ada saat aplikasi dijalankan pada salinan fresh sehingga PGlite gagal dengan `ENOENT: mkdir .data/pglite` (login 500) | Folder tujuan PGlite dibuat rekursif sebelum PGlite diinisialisasi | Selesai |
 | 6 | `docs/` | Dokumen wajib UKK belum lengkap (`MODUL.md`, `MANUAL.md`, `EVALUASI_DEBUGGING.md`) | Ketiga dokumen dibuat dan `README.md` diperbarui | Selesai |
+| 8 | Deploy domain kustom `pustaka.leptopia.web.id` | Domain ditambahkan ke project Vercel sebelum CNAME Cloudflare siap, sehingga verifikasi kepemilikan zona lulus (`verified: true`) tetapi penerbitan sertifikat TLS tidak diulang otomatis → HTTPS gagal handshake dan browser menandai "Not secure" | Domain dilepas dan dipasang ulang pada project Vercel (`DELETE` → `POST /v9/projects/:id/domains`), Vercel langsung menerbitkan sertifikat Let's Encrypt; `http://` kini dialihkan **308** ke `https://` |
 
 ## 2. Bukti Pengujian Otomatis & Kualitas Kode
 
