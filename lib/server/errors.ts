@@ -29,8 +29,9 @@ export function isPgError(error: unknown): error is { code: string; constraint?:
 export function mapDbError(error: unknown): AppError | null {
   if (!isPgError(error)) return null;
   if (error.code === "23505") {
-    if (error.constraint?.includes("username")) return new AppError(409, "DUPLIKAT", "Username sudah digunakan.");
-    if (error.constraint?.includes("nis")) return new AppError(409, "DUPLIKAT", "NIS sudah terdaftar sebagai anggota.");
+    // Pesan generik agar tidak membocorkan username/NIS mana yang sudah ada.
+    if (error.constraint?.includes("username")) return new AppError(409, "DUPLIKAT", "Data pendaftaran tidak dapat diproses.");
+    if (error.constraint?.includes("nis")) return new AppError(409, "DUPLIKAT", "Data pendaftaran tidak dapat diproses.");
     if (error.constraint?.includes("kode_buku")) return new AppError(409, "DUPLIKAT", "Kode buku sudah digunakan.");
     if (error.constraint?.includes("kode_transaksi")) return new AppError(409, "DUPLIKAT", "Kode transaksi sudah digunakan.");
     if (error.constraint?.includes("user_id")) return new AppError(409, "DUPLIKAT", "Akun pengguna sudah terhubung ke anggota lain.");

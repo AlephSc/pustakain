@@ -21,6 +21,11 @@ export function setDatabaseForTests(db: Db | null): void {
   state.initializing = null;
 }
 
+/** Seed akun demo hanya untuk dev/test; di produksi mustahil, apa pun flag env-nya. */
+function demoSeedAllowed(): boolean {
+  return process.env.NODE_ENV !== "production";
+}
+
 async function seedIfEmpty(db: Db): Promise<void> {
   const existing = await db.query<{ present: boolean }>(
     "select exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'users') as present",
@@ -29,9 +34,12 @@ async function seedIfEmpty(db: Db): Promise<void> {
 
   const root = process.cwd();
   const schema = await readFile(path.join(root, "db", "schema.sql"), "utf8");
-  const seed = await readFile(path.join(root, "db", "seed.sql"), "utf8");
   await db.exec(schema);
-  if (process.env.PUSTAKAIN_SKIP_SEED !== "1") await db.exec(seed);
+  // Di produksi hanya skema; akun demo tidak pernah dibuat otomatis.
+  if (demoSeedAllowed() && process.env.PUSTAKAIN_SKIP_SEED !== "1") {
+    const seed = await readFile(path.join(root, "db", "seed.sql"), "utf8");
+    await db.exec(seed);
+  }
 }
 
 async function createDatabase(): Promise<Db> {
@@ -41,6 +49,10 @@ async function createDatabase(): Promise<Db> {
     const db = createPgDatabase(connectionString);
     if (process.env.PUSTAKAIN_AUTO_SCHEMA === "1") await seedIfEmpty(db);
     return db;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("DATABASE_URL wajib diisi di produksi; fallback PGlite hanya untuk dev/test.");
   }
 
   const { PGlite } = await import("@electric-sql/pglite");

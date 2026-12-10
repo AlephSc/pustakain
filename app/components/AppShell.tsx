@@ -24,7 +24,7 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
         </Link>
 
         <div>
-          <p className="rail-label">Menu Flowmap</p>
+          <p className="rail-label">Menu</p>
           <SidebarNav role={user.role} />
         </div>
 
@@ -49,7 +49,7 @@ export default function AppShell({ user, children }: { user: SessionUser; childr
             <span>Sirkulasi perpustakaan sekolah</span>
           </div>
           <div className="topbar-right">
-            <span className={`role-chip ${user.role}`}>{user.role}</span>
+            <span className={`role-chip ${user.role}`}>{user.role === "admin" ? "Admin" : "Siswa"}</span>
             <span className="date-chip">{formatDate(new Date())}</span>
           </div>
         </header>

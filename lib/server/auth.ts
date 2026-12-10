@@ -11,13 +11,15 @@ const MAX_AGE = 60 * 60 * 12;
 const ROLES: Role[] = ["admin", "siswa"];
 const DEV_SECRET = "pustakain-development-secret-jangan-dipakai-di-produksi-2026";
 
-type Payload = { id: number; role: Role; exp: number };
+type Payload = { id: number; role: Role; sv: number; exp: number };
 
 function secret(): string {
   const value = process.env.AUTH_SECRET;
   if (value && value.length >= 32) return value;
-  if (process.env.NODE_ENV !== "production" || process.env.PUSTAKAIN_ALLOW_DEV_SECRET === "1") return DEV_SECRET;
-  throw new AppError(500, "AUTH_NOT_CONFIGURED", "AUTH_SECRET belum dikonfigurasi di server.");
+  // Dev secret tidak pernah dipakai di produksi, termasuk meski flag diset.
+  if (process.env.NODE_ENV !== "production") return DEV_SECRET;
+  console.error("AUTH_SECRET belum dikonfigurasi atau kurang dari 32 karakter.");
+  throw new AppError(500, "INTERNAL_ERROR", "Terjadi kesalahan pada server.");
 }
 
 function mac(body: string): string {
@@ -37,9 +39,13 @@ export function verifyPassword(password: string, encoded: string): boolean {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export function issueSessionToken(user: SessionUser): string {
+// Hash dummy valid agar verifikasi scrypt tetap berjalan saat akun tidak ada,
+// menyamakan waktu respons login dan mencegah enumerasi akun.
+const DUMMY_PASSWORD_HASH = hashPassword("placeholder-timing", "00000000deadbeef");
+
+export function issueSessionToken(user: SessionUser, sessionVersion = 0): string {
   const body = Buffer.from(
-    JSON.stringify({ id: user.id, role: user.role, exp: Math.floor(Date.now() / 1000) + MAX_AGE }),
+    JSON.stringify({ id: user.id, role: user.role, sv: sessionVersion, exp: Math.floor(Date.now() / 1000) + MAX_AGE }),
   ).toString("base64url");
   return `${body}.${mac(body)}`;
 }
@@ -55,6 +61,7 @@ export function readSessionToken(token?: string | null): Payload | null {
     const value = JSON.parse(Buffer.from(body, "base64url").toString()) as Payload;
     if (!Number.isSafeInteger(value.id) || value.id <= 0) return null;
     if (!ROLES.includes(value.role)) return null;
+    if (!Number.isSafeInteger(value.sv) || value.sv < 0) return null;
     if (!Number.isSafeInteger(value.exp) || value.exp <= Math.floor(Date.now() / 1000)) return null;
     return value;
   } catch {
@@ -68,6 +75,7 @@ type UserJoinRow = {
   password: string;
   role: Role;
   aktif: boolean;
+  session_version: number;
   anggota_id: number | null;
   nis: string | null;
   nama: string | null;
@@ -89,7 +97,7 @@ function mapUser(row: UserJoinRow): SessionUser {
 }
 
 const USER_SELECT = `
-  select u.id, u.username, u.password, u.role, u.aktif,
+  select u.id, u.username, u.password, u.role, u.aktif, u.session_version,
          a.id as anggota_id, a.nis, a.nama, a.kelas, a.aktif as anggota_aktif
   from users u
   left join anggota a on a.user_id = u.id
@@ -103,6 +111,7 @@ export async function sessionUserForToken(token?: string | null): Promise<Sessio
   const result = await query<UserJoinRow>(`${USER_SELECT} where u.id = $1 and u.aktif = true limit 1`, [payload.id]);
   const row = result.rows[0];
   if (!row || row.role !== payload.role) return null;
+  if (Number(row.session_version) !== payload.sv) return null;
   if (row.role === "siswa" && row.anggota_id && row.anggota_aktif === false) return null;
   return mapUser(row);
 }
@@ -152,7 +161,9 @@ export async function signIn(username: string, password: string, expectedRole?: 
     [trimmed],
   );
   const row = result.rows[0];
-  if (!row || !row.aktif || !verifyPassword(password, row.password)) {
+  // Selalu jalankan scrypt agar waktu respons tidak membocorkan keberadaan akun.
+  const passwordOk = verifyPassword(password, row?.password ?? DUMMY_PASSWORD_HASH);
+  if (!row || !row.aktif || !passwordOk) {
     throw new AppError(401, "INVALID_CREDENTIALS", "Username atau kata sandi salah.");
   }
   if (expectedRole && row.role !== expectedRole) {
@@ -162,7 +173,7 @@ export async function signIn(username: string, password: string, expectedRole?: 
     throw new AppError(403, "NONAKTIF", "Status keanggotaan Anda sedang nonaktif. Hubungi admin perpustakaan.");
   }
   const user = mapUser(row);
-  return { token: issueSessionToken(user), user };
+  return { token: issueSessionToken(user, Number(row.session_version)), user };
 }
 
 const daftarSchema = z.object({
@@ -217,13 +228,18 @@ export async function daftarAnggota(input: unknown): Promise<SignInResult> {
         kelas: data.kelas,
         anggotaAktif: true,
       };
-      return { token: issueSessionToken(user), user };
+      return { token: issueSessionToken(user, 0), user };
     });
   } catch (error) {
     const mapped = mapDbError(error);
     if (mapped) throw mapped;
     throw error;
   }
+}
+
+/** Naikkan versi sesi agar semua token lama milik user tidak berlaku lagi. */
+export async function revokeSessions(userId: number): Promise<void> {
+  await query("update users set session_version = session_version + 1 where id = $1", [userId]);
 }
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);

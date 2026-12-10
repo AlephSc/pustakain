@@ -64,7 +64,7 @@ export default async function AdminDashboardPage() {
 
       <div className="section-title">
         <h2>Pemilihan Menu</h2>
-        <p>Cabang alur admin sesuai flowmap (SPK P4)</p>
+        <p>Kelola buku, transaksi sirkulasi, dan data anggota.</p>
       </div>
 
       <PilihanMenuCard

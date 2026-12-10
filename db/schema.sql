@@ -9,8 +9,11 @@ create table if not exists users (
   role          text not null default 'siswa'
                 check (role in ('admin', 'siswa')),
   aktif         boolean not null default true,
+  session_version integer not null default 0,    -- dinaikkan untuk mencabut sesi
   created_at    timestamptz not null default now()
 );
+-- Migrasi idempoten untuk database lama yang belum punya kolom versi sesi.
+alter table users add column if not exists session_version integer not null default 0;
 
 create table if not exists anggota (
   id            serial primary key,

@@ -186,7 +186,8 @@ export async function updateAnggota(actor: SessionUser, id: number, input: unkno
         // Akun sengaja dibiarkan aktif supaya login ditolak dengan 403 NONAKTIF
         // (pesan jelas) alih-alih 401 INVALID_CREDENTIALS (disangka sandi salah).
         if (data.password) {
-          await tx.query("update users set password = $1 where id = $2", [
+          // Cabut semua sesi lama saat kata sandi diganti.
+          await tx.query("update users set password = $1, session_version = session_version + 1 where id = $2", [
             hashPassword(data.password),
             prev.user_id,
           ]);

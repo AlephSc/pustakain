@@ -56,7 +56,7 @@ export default async function LoginPage() {
             </li>
           </ul>
         </div>
-        <div className="login-foot">UKK RPL Paket 4 · Mode offline localhost &amp; PostgreSQL</div>
+
       </aside>
 
       <main className="login-main">

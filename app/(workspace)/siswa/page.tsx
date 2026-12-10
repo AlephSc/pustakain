@@ -62,7 +62,7 @@ export default async function SiswaDashboardPage() {
 
       <div className="section-title">
         <h2>Pemilihan Menu</h2>
-        <p>Alur layanan anggota siswa (SPK P4)</p>
+        <p>Pinjam buku, proses pengembalian, dan cari katalog.</p>
       </div>
 
       <PilihanMenuCard
